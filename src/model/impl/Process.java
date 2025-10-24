@@ -21,6 +21,10 @@ public class Process extends Element {
     private double averageQueueLength, averageWorkload;
     private final int initialAmountOfLanes;
     private final int costPerAdditionalLane;
+    private int amountOfMeasurements;
+    private double averagePaybackTime;
+    private double standardDeviationPaybackTime;
+    private double measurementTime;
 
     private final Random random = new Random();
 
@@ -138,9 +142,17 @@ public class Process extends Element {
         System.out.println("Clear income = " + df.format(getClearIncome()));
         System.out.println("Amount of additional lanes = " + getAmountOfAdditionalLanes());
         System.out.println("Payback time of additional lanes = " + df.format(getPaybackTime()));
+        System.out.println("Average Payback time of additional lanes = " + df.format(getAveragePaybackTime()));
         System.out.println("======================");
     }
 
+    public double getAveragePaybackTime() {
+        return averagePaybackTime / (measurementTime);
+    }
+
+    public double getStandardDeviationPaybackTime() {
+        return standardDeviationPaybackTime / (measurementTime * (amountOfMeasurements - 1));
+    }
 
     public int getAmountOfAdditionalLanes() {
         return amountOfLanes - initialAmountOfLanes;
@@ -162,6 +174,12 @@ public class Process extends Element {
     public void trackStatistics(double timeShift) {
         averageQueueLength += queue.size() * timeShift;
         averageWorkload += processingPlanes.size() * timeShift;
+        if (currentTime > 0 && getClearIncome() > 0) {
+            ++amountOfMeasurements;
+            measurementTime += timeShift;
+            averagePaybackTime += getPaybackTime() * timeShift;
+            standardDeviationPaybackTime += Math.pow(getPaybackTime() - getAveragePaybackTime(), 2) * timeShift;
+        }
     }
 
     @Override

@@ -80,4 +80,22 @@ public class Model {
         }
         return 0;
     }
+
+    public double getAveragePaybackTime() {
+        for (Element element : elements) {
+            if (element instanceof Process) {
+                return ((Process) element).getAveragePaybackTime();
+            }
+        }
+        return 0;
+    }
+
+    public double getStandardDeviationPaybackTime() {
+        for (Element element : elements) {
+            if (element instanceof Process) {
+                return ((Process) element).getStandardDeviationPaybackTime();
+            }
+        }
+        return 0;
+    }
 }

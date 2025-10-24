@@ -4,7 +4,6 @@ import model.impl.Process;
 import random.RandomParameter;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import static random.Distribution.*;
@@ -17,63 +16,50 @@ public class Main {
     private static final RandomParameter WAITED_PLANE_INCOME = new RandomParameter(UNIFORM, 1500, 100);
     private static final RandomParameter NON_WAITED_PLANE_INCOME = new RandomParameter(NONE, 2000, 0);
     private static final RandomParameter REFUEL_COST = new RandomParameter(UNIFORM, 1000, 200);
-    private static final int MAX_AMOUNT_OF_ADDITIONAL_LANES = 10;
+    private static final int AMOUNT_OF_ADDITIONAL_LANES = 3;
     private static final int INITIAL_AMOUNT_OF_LANES = 2;
-    private static final int COST_PER_ADDITIONAL_LANE = 4_000_000;
-    private static final double SIMULATION_TIME = 1 * 60 * 24 * 365;
+    private static final int COST_PER_ADDITIONAL_LANE = 3_000_000;
     private static final boolean DISPLAY_LOGS = false;
 
-    public static void main(String[] args) {
-//        int amountOfLanes = INITIAL_AMOUNT_OF_LANES + MAX_AMOUNT_OF_ADDITIONAL_LANES;
-//        Model m = getModel(MAX_AMOUNT_OF_ADDITIONAL_LANES,
-//                "PROCESS_" + MAX_AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes,
-//                "CREATE_" + MAX_AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes,
-//                "Model_" + MAX_AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes);
-//        List<Model> models = Collections.singletonList(m);
-        List<Model> models = getModels();
-        long start = System.currentTimeMillis();
-        simulate(models);
-        long simulationTime = System.currentTimeMillis() - start;
+    private static final double EPSILON = 0.01;
+    private static final int TESTS = 4;
+    private static final double INITIAL_SIMULATION_TIME = 1 * 24 * 60;
+    private static final double SIMULATION_TIME_STEP = 5 * 24 * 60;
 
-        double minimalPaybackTime = Double.MAX_VALUE;
-        Model modelWithMinimalPaybackTime = null;
-        for(Model model : models) {
-            System.out.println("\n=================================\n");
-            model.displayStatistics();
-            System.out.println("\n=================================");
-            double paybackTime = model.getPaybackTime();
-            if (paybackTime > 0 && paybackTime < minimalPaybackTime) {
-                minimalPaybackTime = paybackTime;
-                modelWithMinimalPaybackTime = model;
+    public static void main(String[] args) {
+        long start = System.currentTimeMillis();
+        double simulationTime = INITIAL_SIMULATION_TIME;
+        while (!test(simulationTime)) {
+            simulationTime += SIMULATION_TIME_STEP;
+        }
+        System.out.println("Перехідний період: " + simulationTime);
+        System.out.println("Time taken: " + (System.currentTimeMillis() - start));
+    }
+
+    private static boolean test(double simulationTime) {
+        List<Double> averagePaybackTimes = new ArrayList<>();
+        for (int i = 0; i < TESTS; i++) {
+            int amountOfLanes = INITIAL_AMOUNT_OF_LANES + AMOUNT_OF_ADDITIONAL_LANES;
+            Model m = getModel(
+                    "PROCESS_" + AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes,
+                    "CREATE_" + AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes,
+                    "Model_" + AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes);
+            m.simulate(simulationTime);
+            averagePaybackTimes.add(m.getAveragePaybackTime());
+        }
+        System.out.println(averagePaybackTimes);
+        for(int i = 0; i < averagePaybackTimes.size() - 1; i++) {
+            for(int j = i+1; j < averagePaybackTimes.size(); j++) {
+                if (Math.abs(averagePaybackTimes.get(i) - averagePaybackTimes.get(j)) > EPSILON) {
+                    return false;
+                }
             }
         }
-
-        System.out.println("\n================================");
-        if (modelWithMinimalPaybackTime == null) {
-            System.out.println("No model with minimal payback time!");
-        } else {
-            System.out.println("Model with minimal payback time:");
-            modelWithMinimalPaybackTime.displayStatistics();
-            System.out.println("Payback in days: " + minimalPaybackTime * 365);
-        }
-        System.out.println("\nSimulation time: " + simulationTime + " ms");
+        return true;
     }
 
-    private static List<Model> getModels() {
-        List<Model> models = new ArrayList<>();
-        for(int i = 0; i <= MAX_AMOUNT_OF_ADDITIONAL_LANES; i++) {
-            int amountOfLanes = INITIAL_AMOUNT_OF_LANES + i;
-            Model model = getModel(i, 
-                    "PROCESS_" + i + "_" + amountOfLanes,
-                    "CREATE_" + i + "_" + amountOfLanes,
-                    "Model_" + i + "_" + amountOfLanes);
-            models.add(model);
-        }
-        return models;
-    }
-
-    private static Model getModel(int amountOfAdditionalLanes, String processName, String createName, String modelName) {
-        int amountOfLanes = INITIAL_AMOUNT_OF_LANES + amountOfAdditionalLanes;
+    private static Model getModel(String processName, String createName, String modelName) {
+        int amountOfLanes = INITIAL_AMOUNT_OF_LANES + AMOUNT_OF_ADDITIONAL_LANES;
 
         Process process = new Process(processName,
                 PLANE_PROCESSING_TIME,
@@ -93,20 +79,5 @@ public class Main {
                 process);
 
         return new Model(modelName, List.of(create, process), DISPLAY_LOGS);
-    }
-
-    private static void simulate(List<Model> models) {
-        models.forEach(model -> model.simulate(SIMULATION_TIME));
-
-//        try(ExecutorService executor = Executors.newFixedThreadPool(12)) {
-//            models.stream()
-//                    .map(model -> CompletableFuture.supplyAsync(() -> {
-//                        model.simulate(SIMULATION_TIME);
-//                        return null;
-//                    }, executor))
-//                    .forEach(CompletableFuture::join);
-//        } finally {
-//
-//        }
     }
 }
