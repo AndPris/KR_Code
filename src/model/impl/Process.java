@@ -21,10 +21,11 @@ public class Process extends Element {
     private double averageQueueLength, averageWorkload;
     private final int initialAmountOfLanes;
     private final int costPerAdditionalLane;
-    private int amountOfMeasurements;
     private double averagePaybackTime;
-    private double standardDeviationPaybackTime;
     private double measurementTime;
+    private final double transitionTime;
+    private List<Double> paybackTimes = new ArrayList<>();
+    private List<Double> timeShifts = new ArrayList<>();
 
     private final Random random = new Random();
 
@@ -35,7 +36,7 @@ public class Process extends Element {
     public record Event(Plane plane, EventType eventType, double time) {}
 
     public Process(String name, RandomParameter randomParameter, RandomParameter waitedPlaneIncome, RandomParameter nonWaitedPlaneIncome,
-                   RandomParameter refuelOutcome, int amountOfLanes, int initialAmountOfLanes, int costPerAdditionalLane, boolean displayLogs, Element nextElement) {
+                   RandomParameter refuelOutcome, int amountOfLanes, int initialAmountOfLanes, int costPerAdditionalLane, double transitionTime, boolean displayLogs, Element nextElement) {
         super(name, randomParameter, displayLogs, nextElement);
         this.waitedPlaneIncome = waitedPlaneIncome;
         this.nonWaitedPlaneIncome = nonWaitedPlaneIncome;
@@ -46,6 +47,7 @@ public class Process extends Element {
             if (cmp != 0) return cmp;
             return random.nextBoolean() ? -1 : 1;
         });
+        this.transitionTime = transitionTime;
         processingPlanes = new HashSet<>(amountOfLanes);
         this.initialAmountOfLanes = initialAmountOfLanes;
         this.costPerAdditionalLane = costPerAdditionalLane;
@@ -123,7 +125,7 @@ public class Process extends Element {
         System.out.println("\n======================");
         super.printResult();
 
-        DecimalFormat df = new DecimalFormat("#,##0.###");
+        DecimalFormat df = new DecimalFormat("#,##0.##");
         df.setGroupingUsed(true);
 
         System.out.println("Non-waiting processed = " + nonWaitedProcessed);
@@ -132,8 +134,8 @@ public class Process extends Element {
         System.out.println("Failures = " + failures);
 
         System.out.println("Failure probability = " + (double) failures / (amountOfProcessed + failures));
-        System.out.println("Mean length of queue = " + df.format(averageQueueLength / currentTime));
-        System.out.println("Mean workload = " + df.format(averageWorkload / currentTime));
+        System.out.println("Mean length of queue = " + df.format(averageQueueLength / getRealSimulationTime()));
+        System.out.println("Mean workload = " + df.format(averageWorkload / getRealSimulationTime()));
         System.out.println("Mean waiting time = " + df.format(averageQueueLength / (amountOfProcessed + failures)));
         System.out.println("Income for waiting planes = " + df.format(incomeForWaiting));
         System.out.println("Income for non waiting planes = " + df.format(incomeForNonWaiting));
@@ -147,11 +149,7 @@ public class Process extends Element {
     }
 
     public double getAveragePaybackTime() {
-        return averagePaybackTime / (measurementTime);
-    }
-
-    public double getStandardDeviationPaybackTime() {
-        return standardDeviationPaybackTime / (measurementTime * (amountOfMeasurements - 1));
+        return averagePaybackTime / measurementTime;
     }
 
     public int getAmountOfAdditionalLanes() {
@@ -170,15 +168,22 @@ public class Process extends Element {
         return getAmountOfAdditionalLanes() * costPerAdditionalLane / ((getClearIncome() / currentTime) * 365 * 24 * 60);
     }
 
+    private double getRealSimulationTime() {
+        return currentTime - transitionTime;
+    }
+
     @Override
     public void trackStatistics(double timeShift) {
-        averageQueueLength += queue.size() * timeShift;
-        averageWorkload += processingPlanes.size() * timeShift;
-        if (currentTime > 0 && getClearIncome() > 0) {
-            ++amountOfMeasurements;
-            measurementTime += timeShift;
-            averagePaybackTime += getPaybackTime() * timeShift;
-            standardDeviationPaybackTime += Math.pow(getPaybackTime() - getAveragePaybackTime(), 2) * timeShift;
+        if (currentTime > transitionTime) {
+            averageQueueLength += queue.size() * timeShift;
+            averageWorkload += processingPlanes.size() * timeShift;
+            if (currentTime > 0 && getClearIncome() > 0) {
+                measurementTime += timeShift;
+                double paybackTime = getPaybackTime();
+                averagePaybackTime += paybackTime * timeShift;
+                paybackTimes.add(paybackTime);
+                timeShifts.add(timeShift);
+            }
         }
     }
 
@@ -189,5 +194,13 @@ public class Process extends Element {
             return Double.MAX_VALUE;
         }
         return event.time();
+    }
+
+    public List<Double> getPaybackTimes() {
+        return paybackTimes;
+    }
+
+    public List<Double> getTimeShifts() {
+        return timeShifts;
     }
 }

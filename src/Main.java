@@ -21,41 +21,37 @@ public class Main {
     private static final int COST_PER_ADDITIONAL_LANE = 3_000_000;
     private static final boolean DISPLAY_LOGS = false;
 
+    private static final int TESTS = 20;
     private static final double EPSILON = 0.01;
-    private static final int TESTS = 4;
-    private static final double INITIAL_SIMULATION_TIME = 1 * 24 * 60;
-    private static final double SIMULATION_TIME_STEP = 5 * 24 * 60;
+    private static final double TRANSITION_TIME = 156 * 24 * 60;
+    private static final double SIMULATION_TIME = 365 * 24 * 60;
 
     public static void main(String[] args) {
-        long start = System.currentTimeMillis();
-        double simulationTime = INITIAL_SIMULATION_TIME;
-        while (!test(simulationTime)) {
-            simulationTime += SIMULATION_TIME_STEP;
-        }
-        System.out.println("Перехідний період: " + simulationTime);
-        System.out.println("Time taken: " + (System.currentTimeMillis() - start));
-    }
-
-    private static boolean test(double simulationTime) {
-        List<Double> averagePaybackTimes = new ArrayList<>();
+        int amountOfLanes = INITIAL_AMOUNT_OF_LANES + AMOUNT_OF_ADDITIONAL_LANES;
+        List<Double> deviations = new ArrayList<>();
         for (int i = 0; i < TESTS; i++) {
-            int amountOfLanes = INITIAL_AMOUNT_OF_LANES + AMOUNT_OF_ADDITIONAL_LANES;
             Model m = getModel(
                     "PROCESS_" + AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes,
                     "CREATE_" + AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes,
                     "Model_" + AMOUNT_OF_ADDITIONAL_LANES + "_" + amountOfLanes);
-            m.simulate(simulationTime);
-            averagePaybackTimes.add(m.getAveragePaybackTime());
-        }
-        System.out.println(averagePaybackTimes);
-        for(int i = 0; i < averagePaybackTimes.size() - 1; i++) {
-            for(int j = i+1; j < averagePaybackTimes.size(); j++) {
-                if (Math.abs(averagePaybackTimes.get(i) - averagePaybackTimes.get(j)) > EPSILON) {
-                    return false;
-                }
+            m.simulate(TRANSITION_TIME + SIMULATION_TIME);
+
+            List<Double> paybackTimes = m.getPaybackTimes();
+            List<Double> timeShifts = m.getTimeShifts();
+            double averagePaybackTime = m.getAveragePaybackTime();
+            double deviation = 0;
+            for (int j = 0; j < paybackTimes.size(); j++) {
+                deviation += Math.pow(paybackTimes.get(j) - averagePaybackTime, 2) * timeShifts.get(j);
             }
+            double totalTime = timeShifts.stream().mapToDouble(Double::doubleValue).sum();
+            deviation = deviation / totalTime;
+            deviations.add(deviation);
         }
-        return true;
+
+        double averageDeviation = deviations.stream().mapToDouble(Double::doubleValue).average().getAsDouble();
+        double amountOfTests = averageDeviation / (0.01 * Math.pow(EPSILON, 2));
+        System.out.println("Deviation of payback time: " + averageDeviation);
+        System.out.println("Amount of tests: " + amountOfTests);
     }
 
     private static Model getModel(String processName, String createName, String modelName) {
@@ -69,14 +65,13 @@ public class Main {
                 amountOfLanes,
                 INITIAL_AMOUNT_OF_LANES,
                 COST_PER_ADDITIONAL_LANE,
-                DISPLAY_LOGS,
-                null);
+                TRANSITION_TIME,
+                DISPLAY_LOGS, null);
         Create create = new Create(createName,
                 PLANE_GENERATION_PARAMETER,
                 PLANE_REFUEL_TIME,
                 PLANE_FAILURE_TIME,
-                DISPLAY_LOGS,
-                process);
+                DISPLAY_LOGS, process);
 
         return new Model(modelName, List.of(create, process), DISPLAY_LOGS);
     }

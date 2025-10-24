@@ -90,12 +90,21 @@ public class Model {
         return 0;
     }
 
-    public double getStandardDeviationPaybackTime() {
+    public List<Double> getPaybackTimes() {
         for (Element element : elements) {
             if (element instanceof Process) {
-                return ((Process) element).getStandardDeviationPaybackTime();
+                return ((Process) element).getPaybackTimes();
             }
         }
-        return 0;
+        return Collections.emptyList();
+    }
+
+    public List<Double> getTimeShifts() {
+        for (Element element : elements) {
+            if (element instanceof Process) {
+                return ((Process) element).getTimeShifts();
+            }
+        }
+        return Collections.emptyList();
     }
 }
